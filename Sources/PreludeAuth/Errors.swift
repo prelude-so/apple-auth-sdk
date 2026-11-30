@@ -6,6 +6,10 @@ import Foundation
 public enum PreludeAuthError: Error, Sendable {
     case badRequest(String)
     case unauthorized(String)
+    /// The device proof does not match the device key of the session
+    /// (the key was reset or lost after sign-in). A retry gets the same
+    /// answer; sign the user in again.
+    case invalidDeviceProof(String)
     case rateLimited(String)
     case internalServerError(String)
     /// Server response lacked an expected challenge token.
@@ -98,11 +102,12 @@ extension PreludeAuthError {
             return .badRequest(message)
         case "unauthorized",
              "invalid_dpop_proof",
-             "invalid_device_proof",
              "dpop_key_mismatch",
              "missing_dpop_proof",
              "use_dpop_nonce":
             return .unauthorized(message)
+        case "invalid_device_proof":
+            return .invalidDeviceProof(message)
         case "bad_check_code":
             return .invalidOTPCode(message)
         case "rate_limited", "too_many_requests":
@@ -168,6 +173,8 @@ extension PreludeAuthError: LocalizedError {
             return "BadRequest: \(message)"
         case let .unauthorized(message):
             return "Unauthorized: \(message)"
+        case let .invalidDeviceProof(message):
+            return "InvalidDeviceProof: \(message)"
         case let .rateLimited(message):
             return "RateLimited: \(message)"
         case let .internalServerError(message):

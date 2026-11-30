@@ -4,6 +4,19 @@ Notable changes to `PreludeAuth` (the Prelude Apple Auth SDK).
 
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and this project adheres to [Semantic Versioning](https://semver.org/).
 
+## [0.10.1] - 2026-11-29
+
+### Added
+- `PreludeAuthError.invalidDeviceProof` for the server code
+  `invalid_device_proof`. Step-up returns it when the device proof does
+  not match the device key of the session, for example after
+  `resetDeviceKey()`. Sign the user in again. Before, this code was
+  `.unauthorized`.
+
+### Changed
+- Source-breaking for Swift code that switches exhaustively over
+  `PreludeAuthError`: add the new case or a `default`.
+
 ## [0.10.0] - 2026-11-27
 
 ### Added
