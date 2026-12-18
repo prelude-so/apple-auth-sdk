@@ -16,10 +16,18 @@
 
         @Published public private(set) var isLocked = false
 
-        /// Whether a passcode is set; show set-up while `false`.
+        /// Whether the lock is armed: a passcode is set, or biometrics
+        /// alone (``enableBiometrics(withoutPasscode:)``). Show set-up
+        /// while `false`.
         @Published public private(set) var isEnabled: Bool
 
         @Published public private(set) var isBiometricsEnabled: Bool
+
+        /// Biometrics are the only way in; show no passcode field. Stays
+        /// `true` when the biometric key is lost to a changed
+        /// enrollment: the lock stays on and
+        /// ``unlockWithBiometrics()`` throws `lockedOut`.
+        @Published public private(set) var isBiometricsOnly: Bool
 
         private let client: PreludeAuthClient
         private let store: AppLockStore
@@ -59,8 +67,10 @@
             self.unlockReason = unlockReason
             self.lockOnStart = lockOnStart
             self.store = store
-            isEnabled = store.hasPasscode
-            isBiometricsEnabled = store.isBiometricsEnabled
+            let flags = store.flags()
+            isEnabled = flags.isEnabled
+            isBiometricsEnabled = flags.isBiometricsEnabled
+            isBiometricsOnly = flags.isBiometricsOnly
             policy = IdleLockPolicy(threshold: threshold)
         }
 
@@ -72,38 +82,80 @@
 
         // MARK: - Enrollment
 
-        /// Also drops the biometric shortcut, armed against the old one.
+        /// Also drops the biometric shortcut, armed against the old one,
+        /// and leaves biometrics-only mode. Throws `sessionLocked`
+        /// while locked: a new credential set then would be a way past
+        /// the lock.
         @MainActor
         public func setPasscode(_ passcode: String) throws {
+            try requireUnlocked()
+            defer { refresh() }
             try store.setPasscode(passcode)
-            isEnabled = true
-            isBiometricsEnabled = false
         }
 
         public var isBiometricsAvailable: Bool {
             store.isBiometricsAvailable
         }
 
-        /// Requires a passcode, so there is always a way in.
+        /// Arms biometrics. Without a passcode this throws, so there is
+        /// always a way in, unless `withoutPasscode` is `true`:
+        /// biometrics then become the only way in. A changed enrollment
+        /// (a fingerprint or face added or removed) then makes
+        /// ``unlockWithBiometrics()`` throw `lockedOut`, and the user
+        /// must sign in again. With a passcode set, `withoutPasscode`
+        /// changes nothing. Throws `sessionLocked` while locked.
         @MainActor
-        public func enableBiometrics() throws {
-            try store.enableBiometrics()
-            isBiometricsEnabled = true
+        public func enableBiometrics(withoutPasscode: Bool = false) throws {
+            try requireUnlocked()
+            defer { refresh() }
+            try store.enableBiometrics(withoutPasscode: withoutPasscode)
         }
 
+        /// In biometrics-only mode this turns the lock off. Does
+        /// nothing while locked or while the client is sealed, and
+        /// then returns `false`.
         @MainActor
-        public func disableBiometrics() {
+        @discardableResult
+        public func disableBiometrics() -> Bool {
+            guard (try? requireUnlocked()) != nil else {
+                return false
+            }
             store.disableBiometrics()
-            isBiometricsEnabled = false
+            refresh()
+            return true
         }
 
-        /// Call on sign-out.
+        /// Call on sign-out, after the session is gone: this forgets
+        /// every credential but does not lift a seal.
         @MainActor
         public func disable() {
             store.clear()
-            isEnabled = false
-            isBiometricsEnabled = false
+            refresh()
             isLocked = false
+        }
+
+        /// The client's seal counts too: a lock rebuilt over a sealed
+        /// client starts with `isLocked` false.
+        @MainActor
+        private func requireUnlocked() throws {
+            if isLocked || client.isSealedNow {
+                throw PreludeAuthError.sessionLocked("Unlock the session before changing the lock")
+            }
+        }
+
+        /// Assigns only what changed: `@Published` emits on every set.
+        @MainActor
+        private func refresh() {
+            let flags = store.flags()
+            if isEnabled != flags.isEnabled {
+                isEnabled = flags.isEnabled
+            }
+            if isBiometricsEnabled != flags.isBiometricsEnabled {
+                isBiometricsEnabled = flags.isBiometricsEnabled
+            }
+            if isBiometricsOnly != flags.isBiometricsOnly {
+                isBiometricsOnly = flags.isBiometricsOnly
+            }
         }
 
         // MARK: - Observing
@@ -170,7 +222,10 @@
             await lift()
         }
 
-        /// Throws when no shortcut is armed or the match fails.
+        /// Throws `lockUnavailable` when no shortcut is armed, or on a
+        /// cancel, a failed match or a biometric lockout; the user can
+        /// retry. In biometrics-only mode, throws `lockedOut` when the
+        /// key is gone or biometrics changed: sign the user out.
         public func unlockWithBiometrics() async throws {
             let store = store
             let reason = unlockReason

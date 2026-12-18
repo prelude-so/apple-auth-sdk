@@ -4,6 +4,28 @@ Notable changes to `PreludeAuth` (the Prelude Apple Auth SDK).
 
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and this project adheres to [Semantic Versioning](https://semver.org/).
 
+## [0.11.0] - 2026-12-18
+
+### Added
+- Biometrics-only idle lock, opt-in:
+  `PreludeIdleLock.enableBiometrics(withoutPasscode: true)` arms
+  Face ID or Touch ID as the only way in, with no app passcode. A
+  device-only marker keeps the lock on even when the biometric key
+  cannot be read. When the enrolled faces or fingers change,
+  `unlockWithBiometrics()` throws `.lockedOut`: sign the user out.
+  A cancel, a failed match or a biometric lockout throws
+  `.lockUnavailable` and can be retried. `enableBiometrics()` with no
+  argument still needs a passcode.
+- `PreludeIdleLock.isBiometricsOnly`.
+
+### Changed
+- `PreludeIdleLock.isEnabled` is `true` when a passcode is set or
+  biometrics-only mode is on.
+- While the lock is locked, `setPasscode(_:)` and
+  `enableBiometrics(withoutPasscode:)` throw `.sessionLocked`, and
+  `disableBiometrics()` does nothing. Before, they changed the
+  credentials while locked.
+
 ## [0.10.1] - 2026-11-29
 
 ### Added

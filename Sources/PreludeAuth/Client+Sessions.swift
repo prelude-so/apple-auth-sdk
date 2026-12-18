@@ -60,10 +60,7 @@ extension PreludeAuthClient.Impl {
             )
         }
 
-        // Snapshot the current session id *before* the network
-        // call: a concurrent refresh could rotate the access token
-        // (and therefore the `sid` claim) while /me/revoke is in
-        // flight, which would race the wipe decision below.
+        // Snapshot before the call: a concurrent refresh could rotate the `sid` claim.
         let snapshotSessionID = await sessionID
 
         let request = buildRequest(

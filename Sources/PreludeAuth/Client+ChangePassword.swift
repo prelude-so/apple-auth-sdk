@@ -38,11 +38,7 @@ extension PreludeAuthClient.Impl {
             ChangePasswordRequestBody(password: newPassword.value)
         )
 
-        // No DPoP on `/me/password/reset`: the route is
-        // bearer-only, so the access token plus the
-        // `prld:pwd:write` scope is the entire credential. Clear
-        // the step-up handle on every outcome so a stale
-        // challenge can't leak after the reset attempt.
+        // No DPoP: the route is bearer-only. The handle is cleared on every outcome.
         defer { activeStepUp = nil }
 
         try await httpClient.sendExpectingNoBody(

@@ -62,10 +62,8 @@ extension PreludeAuthClient.Impl {
         try requireUnsealed()
         let startEpoch = sessionEpoch
 
-        // Re-check after taking the inflight slot — a sibling may
-        // have populated the cache. Skip when a step-up token is
-        // present: the whole point is to mint a NEW token carrying
-        // the just-granted scope.
+        // A sibling may have populated the cache. Skipped for a step-up token,
+        // which must mint a NEW token carrying the granted scope.
         if stepUpToken == nil, let entry = await accessTokenCache.get(domain: domain) {
             return try PreludeAuthClient.makeUser(accessToken: entry.accessToken)
         }
@@ -104,10 +102,8 @@ extension PreludeAuthClient.Impl {
             throw PreludeAuthError.unauthorized("session revoked during refresh")
         }
 
-        // /refresh rotates the refresh token on every successful
-        // call (single-use). Persist the rotated token before the
-        // access token so a failure here doesn't leave a stale
-        // refresh on disk.
+        // The refresh token is single-use; persist the rotated one before the
+        // access token.
         if let rotated = http.response.value(forHTTPHeaderField: HTTPHeader.refreshToken),
            !rotated.isEmpty {
             let rotatedExpiresAt = http.response

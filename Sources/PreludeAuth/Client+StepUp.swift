@@ -111,10 +111,7 @@ extension PreludeAuthClient.Impl {
 
     func sendStepUpOTP(_ challenge: StepUpChallenge) async throws {
         guard !challenge.token.isEmpty else {
-            // Blocked challenges carry no token. Catching here
-            // means the SDK never fires `/otp` with an empty
-            // token — the server would 400, which would leak as a
-            // generic BadRequest and obscure the real cause.
+            // Blocked challenges carry no token; a server 400 would obscure the cause.
             throw PreludeAuthError.invalidChallengeToken(
                 "Cannot send OTP for a blocked step-up challenge"
             )
@@ -152,10 +149,7 @@ extension PreludeAuthClient.Impl {
             )
         }
 
-        // Local expiry guard. The server rejects an expired
-        // challenge with an error indistinguishable from a failed
-        // verification, so catching it here lets the UI surface
-        // "expired, request a fresh one" cleanly.
+        // The server rejects an expired challenge like a failed verification.
         if challenge.expiresAt < Int(clock().timeIntervalSince1970) {
             throw PreludeAuthError.expiredChallengeToken(
                 "Step-up challenge expired; call requestStepUp(scope:) again"

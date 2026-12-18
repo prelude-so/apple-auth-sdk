@@ -11,9 +11,7 @@ struct SoftwareDPoPKeyStore: DPoPKeyStore {
     let clockSkewStore: DPoPClockSkewStore
 
     /// Serialises ``getOrCreate(domain:)`` so concurrent first-time
-    /// callers don't both reach `create`. Per-instance: in
-    /// production each ``PreludeAuthClient`` owns one store, so
-    /// in-process callers naturally share this lock.
+    /// callers don't both reach `create`. Per-instance.
     private let creationLock = NSLock()
 
     init(backend: KeychainBackend = DefaultKeychainBackend()) {
