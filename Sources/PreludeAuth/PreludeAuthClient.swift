@@ -122,8 +122,6 @@ public struct PreludeAuthClient: Sendable {
 }
 
 extension PreludeAuthClient {
-    /// Owns the mutable session state; serialises access via actor
-    /// isolation. Internal: never surfaced from the public facade.
     actor Impl {
         /// Keychain partition key. Derived from ``hostOverride``
         /// when set, else from ``baseURL``'s host.
@@ -152,14 +150,11 @@ extension PreludeAuthClient {
         /// single-use refresh token is never spent twice.
         var inflightRefresh: Task<PreludeUser, Error>?
 
-        /// Coalesces concurrent ``logout()`` callers onto a single
-        /// `POST /revoke`.
+        /// Coalesces concurrent ``logout()`` callers onto one `POST /revoke`.
         var inflightLogout: Task<Void, Error>?
 
-        /// Coalesces concurrent ``migrate(_:)`` callers onto a single
-        /// `POST /migration` ⇒ `/login/finalize` round-trip. The
-        /// per-token identity doesn't matter here: once any caller
-        /// establishes a session the cache short-circuits the rest.
+        /// Coalesces concurrent ``migrate(_:)`` callers onto one
+        /// `POST /migration` ⇒ `/login/finalize` round-trip.
         var inflightMigration: Task<PreludeUser, Error>?
 
         /// Bumped on every ``logout()``. ``refresh()`` captures it
@@ -168,11 +163,16 @@ extension PreludeAuthClient {
         var sessionEpoch: Int = 0
 
         /// No token and no protected calls until ``unseal()``.
-        var sealed = false
+        var sealed: Bool {
+            get { sealedFlag.value }
+            set { sealedFlag.set(newValue) }
+        }
 
-        /// In-memory step-up handle. Tracks the most recent
-        /// challenge so callers can observe in-progress flows
-        /// without holding the value themselves.
+        /// Backs `sealed`; readable without awaiting the actor, so the
+        /// idle lock can refuse credential changes synchronously.
+        nonisolated let sealedFlag = LockedFlag()
+
+        /// In-memory handle of the most recent step-up challenge.
         var activeStepUp: StepUpChallenge?
 
         init(
@@ -299,9 +299,7 @@ extension PreludeAuthClient {
             }
         }
 
-        /// Persist a fresh access token, correcting for observed
-        /// clock skew so the stored expiry compares correctly
-        /// against the local device clock.
+        /// Persist a fresh access token, correcting its expiry for the observed clock skew.
         func storeAccessToken(
             _ accessToken: String,
             serverExpiresAt: Int,

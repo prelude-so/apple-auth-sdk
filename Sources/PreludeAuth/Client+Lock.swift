@@ -22,6 +22,31 @@ extension PreludeAuthClient {
     }
 }
 
+extension PreludeAuthClient {
+    /// Synchronous read of the seal, for the idle lock's guards.
+    var isSealedNow: Bool {
+        impl.sealedFlag.value
+    }
+}
+
+/// A Bool behind a lock.
+final class LockedFlag: @unchecked Sendable {
+    private let lock = NSLock()
+    private var stored = false
+
+    var value: Bool {
+        lock.lock()
+        defer { lock.unlock() }
+        return stored
+    }
+
+    func set(_ value: Bool) {
+        lock.lock()
+        stored = value
+        lock.unlock()
+    }
+}
+
 // MARK: - Implementation
 
 extension PreludeAuthClient.Impl {

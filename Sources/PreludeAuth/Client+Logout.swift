@@ -55,10 +55,8 @@ extension PreludeAuthClient.Impl {
             wipeError = error
         }
 
-        // Bump AFTER the wipe: a refresh that snapshotted pre-wipe
-        // tokens holds the pre-bump epoch, so its post-network guard
-        // fails and it won't persist rotated tokens into the stores
-        // we just emptied.
+        // Bump AFTER the wipe: a refresh holding pre-wipe tokens fails its
+        // post-network guard instead of persisting into the emptied stores.
         sessionEpoch += 1
 
         // No credentials on file — nothing to revoke.
@@ -143,11 +141,8 @@ extension PreludeAuthClient.Impl {
         attempt { try keyStore.deleteClockSkew(domain: domain) }
         attempt { try refreshTokenStore.delete(domain: domain) }
 
-        // Server-set cookies (e.g. `did`,
-        // `__Host-verification-login_<id>`) live in
-        // `HTTPCookieStorage.shared` and survive across launches.
-        // Wipe everything scoped to our host so a logout doesn't
-        // leave bearer-adjacent material behind.
+        // Server-set cookies (`did`, `__Host-verification-login_<id>`) persist
+        // across launches; wipe everything scoped to our host.
         for cookie in HTTPCookieStorage.shared.cookies(for: baseURL) ?? [] {
             HTTPCookieStorage.shared.deleteCookie(cookie)
         }

@@ -120,10 +120,8 @@ extension PreludeAuthClient.Impl {
         // Bail before writing if a ``logout()`` bumps the epoch mid-flight.
         let startEpoch = startEpoch ?? sessionEpoch
 
-        // Carry over a refresh token from a previous session, if any, so the
-        // server can revoke that session once the new one is established and
-        // avoid leaving it dangling across a re-login. Captured before the
-        // round-trip, since the response rotates the stored token below.
+        // A previous session's refresh token lets the server revoke that session.
+        // Captured before the round-trip, since the response rotates the stored token.
         let previousRefreshToken = try refreshTokenStore.get(domain: domain)?.refreshToken
 
         var request = buildRequest(path: "login/finalize")

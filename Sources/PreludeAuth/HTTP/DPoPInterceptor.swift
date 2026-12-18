@@ -160,9 +160,7 @@ struct DPoPInterceptor: Interceptor {
         return serverDate.timeIntervalSinceNow
     }
 
-    /// Thin alias kept so existing tests and ``Client+Logout`` /
-    /// ``ChallengeDPoPInterceptor`` callers don't churn. The shape
-    /// helper lives in ``DPoPHtu``.
+    /// Alias of ``DPoPHtu/url(for:)``.
     static func htuURL(for request: URLRequest) -> URL? {
         DPoPHtu.url(for: request)
     }
